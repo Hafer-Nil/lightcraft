@@ -1,6 +1,7 @@
 //! Headless tests of the Temp slider's scale: the Kelvin temperature of a raw follows Lightroom's track by
 //! default (2000–7000 K on the left half, logarithmic up to 50000 K on the right), or the logarithmic or mired
-//! track Settings picks; the relative temperature of a rendered photo and every other slider stay linear.
+//! track Settings picks; the relative temperature of a rendered photo is on the import's scale with 0 in the
+//! middle, and every other slider is linear.
 
 use std::time::Duration;
 
@@ -113,19 +114,26 @@ fn other_sliders_stay_linear() {
     }
 }
 
-/// The relative temperature of a rendered photo (−100…+100, 0 = as shot, in the middle) is unchanged.
+/// The relative temperature of a rendered photo reads on the same scale as an imported one: a photo at the Kelvin
+/// value the import gives for `r` has its thumb at `r`, with 0 (as shot) in the middle, and a click sets that value.
 #[test]
-fn the_relative_temp_slider_stays_linear() {
+fn the_relative_temp_slider_agrees_with_the_import() {
+    use lightcraft_engine::crs::rel_to_kelvin;
     let mut h = edit_panel(false);
     assert!(h.app.widgets.iter().all(|(w, _)| w != "slider:wb.temp"), "a JPEG has the relative scale");
     assert!((thumb(&h, "wb.tempRel") - 0.5).abs() < 0.005, "as shot in the middle");
-    assert_eq!(h.request("ui.clickWidget", json!({"id": "slider:wb.tempRel", "fx": 0.75}), T)["ok"], true);
-    h.settle(SETTLE);
-    assert!((thumb(&h, "wb.tempRel") - 0.75).abs() < 0.005, "the thumb where it was clicked");
-    // +50 on the relative scale: 40 mired warmer than 6500 K
-    let k = develop(&h).wb.temp;
-    let rel = (1e6 / 6500.0 - 1e6 / k) / 0.8;
-    assert!((rel - 50.0).abs() < 0.6, "{k} K is {rel} on the relative scale");
+    // each half of the track is linear: −45…0 on the left, 0…+100 on the right
+    for (rel, at) in [(-45.0, 0.0), (-15.0, 1.0 / 3.0), (50.0, 0.75), (100.0, 1.0)] {
+        set(&mut h, "wb.temp", rel_to_kelvin(rel));
+        let drawn = thumb(&h, "wb.tempRel");
+        assert!((drawn - at).abs() < 0.005, "{rel} drawn at {drawn}, expected {at}");
+    }
+    for (at, rel) in [(0.0, -45.0), (0.75, 50.0), (1.0, 100.0)] {
+        assert_eq!(h.request("ui.clickWidget", json!({"id": "slider:wb.tempRel", "fx": at}), T)["ok"], true);
+        h.settle(SETTLE);
+        let k = develop(&h).wb.temp;
+        assert!((k - rel_to_kelvin(rel)).abs() <= 100.0, "click at {at}: {k} K, expected {}", rel_to_kelvin(rel));
+    }
 }
 
 /// Settings ▸ Interface ▸ Temp slider scale: logarithmic puts √(2000 · 50000) = 10000 K in the middle of the
@@ -155,5 +163,5 @@ fn the_temp_slider_scale_setting() {
     let mut h = edit_panel(false);
     h.app.ui.settings.temp_scale = KelvinScale::Logarithmic;
     h.settle(SETTLE);
-    assert!((thumb(&h, "wb.tempRel") - 0.5).abs() < 0.005, "the relative slider stays linear");
+    assert!((thumb(&h, "wb.tempRel") - 0.5).abs() < 0.005, "the relative slider ignores the setting");
 }

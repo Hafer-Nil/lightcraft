@@ -6,6 +6,7 @@ use crate::state::{InteractionOwner, SliderInteraction};
 use crate::widgets::{PANEL_LEFT, panel_row, slider_on};
 use craft::behavior::{EditEvent, GestureId};
 use craft::theme::TypeRole;
+use lightcraft_engine::crs::kelvin_to_rel;
 
 /// Commit a slider interaction: begin → live updates → end, so a drag is one undo step, and a typed value, a key
 /// step or a reset (which begin and stop at once) is one too. An abandoned drag cancels the interaction it began,
@@ -213,12 +214,13 @@ pub(crate) fn control_override(
     apply_slider_out(app, spec, out, |app, v| app.run("develop.set", json!({"control": id, "value": v})));
 }
 
-/// Relative temperature scale for rendered (non-raw) files: −100..100 ↔ Kelvin via mired shift.
+/// Relative temperature scale for rendered (non-raw) files, the import's ([`rel_to_kelvin`]): 100 K a step from
+/// 6500 K. It stops at −45, where that reaches the 2000 K floor, and 0 stays in the middle of the track.
 pub(super) const REL_TEMP: ControlSpec = ControlSpec {
     id: "wb.tempRel",
     label: "Temp",
     section: Section::Color,
-    min: -100.0,
+    min: -45.0,
     max: 100.0,
     default: 0.0,
     step: 1.0,
@@ -239,11 +241,7 @@ pub(super) const REL_TINT: ControlSpec = ControlSpec {
 };
 
 pub(super) fn k_to_rel(k: f64) -> f64 {
-    ((1e6 / 6500.0 - 1e6 / k) / 0.8).clamp(-100.0, 100.0)
-}
-
-pub(super) fn rel_to_k(r: f64) -> f64 {
-    1e6 / (1e6 / 6500.0 - r * 0.8)
+    REL_TEMP.clamp(kelvin_to_rel(k))
 }
 
 /// The rows of the profile dropdown (a framework menu under the Profile opener): Favorites, Recent, one submenu per

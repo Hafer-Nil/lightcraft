@@ -2,13 +2,14 @@
 //! Values, preview renders and undo still belong to the existing develop commands. No binding
 //! keeps a second value: each pass reads the current photo's real DevelopSettings.
 
-use super::sliders::{REL_TEMP, REL_TINT, SdkSliderDrag, apply_sdk_slider_event, k_to_rel, rel_to_k};
+use super::sliders::{REL_TEMP, REL_TINT, SdkSliderDrag, apply_sdk_slider_event, k_to_rel};
 use craft::behavior::EditEvent;
 use craft::theme::TypeRole;
 use craft::ui::contract::overlay::Trigger;
 use craft::ui::contract::{Props as _, Show as _, ShowContainer as _};
 use craft::ui::menu::{Menu, MenuItem};
 use lightcraft_develop::{ControlSpec, DevelopSettings, WbMode, controls};
+use lightcraft_engine::crs::rel_to_kelvin;
 use serde_json::json;
 
 use crate::LightcraftApp;
@@ -289,7 +290,7 @@ fn control(app: &mut LightcraftApp, ui: &mut egui::Ui, spec: &ControlSpec, value
 
 fn set(app: &mut LightcraftApp, spec: &ControlSpec, value: f64, serial: u64) -> Result<(), String> {
     let (id, value) = match spec.id {
-        "wb.tempRel" => ("wb.temp", rel_to_k(value)),
+        "wb.tempRel" => ("wb.temp", rel_to_kelvin(value)),
         "wb.tintRel" => ("wb.tint", value),
         id => (id, value),
     };

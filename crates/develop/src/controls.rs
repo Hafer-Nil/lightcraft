@@ -115,10 +115,13 @@ impl ControlSpec {
         self.position_on(v, KelvinScale::Lightroom)
     }
     /// Where `v` sits on the slider track, from 0 (left end) to 1 (right end). Linear, except for the Kelvin
-    /// temperature, which follows `scale` ([`KelvinScale`]). The relative temperature of rendered files
-    /// (−100…+100, already in mireds) stays linear.
+    /// temperature, which follows `scale` ([`KelvinScale`]), and the relative temperature of rendered files, which
+    /// is linear on each side of 0 with 0 in the middle ([`centred_position`]).
     pub fn position_on(&self, v: f64, scale: KelvinScale) -> f64 {
         let v = self.clamp(v);
+        if self.id == "wb.tempRel" {
+            return centred_position(v, self.min, self.max);
+        }
         let p = match self.kelvin_track(scale) {
             Some(KelvinTrack::Lightroom { centre, right }) if v > centre => 0.5 + 0.5 * (1.0 + (v - centre) / KELVIN_KNEE).ln() / right,
             Some(KelvinTrack::Lightroom { centre, .. }) => 0.5 * (v - self.min) / (centre - self.min),
@@ -135,6 +138,9 @@ impl ControlSpec {
     /// The value at track position `p` (0…1): the inverse of [`ControlSpec::position_on`], not yet on the steps.
     pub fn value_at_on(&self, p: f64, scale: KelvinScale) -> f64 {
         let p = if p.is_finite() { p.clamp(0.0, 1.0) } else { 0.0 };
+        if self.id == "wb.tempRel" {
+            return self.clamp(centred_value_at(p, self.min, self.max));
+        }
         let v = match self.kelvin_track(scale) {
             Some(_) if p >= 1.0 => self.max,
             Some(KelvinTrack::Lightroom { centre, right }) if p > 0.5 => centre + KELVIN_KNEE * (((2.0 * p - 1.0) * right).exp() - 1.0),
@@ -161,6 +167,17 @@ impl ControlSpec {
             KelvinScale::Mired => (self.min > 0.0).then_some(KelvinTrack::Mired),
         }
     }
+}
+
+/// Where `v` sits on a track with 0 in its middle, linear from `min` (below 0) to 0 and from 0 to `max`.
+pub fn centred_position(v: f64, min: f64, max: f64) -> f64 {
+    let p = if v < 0.0 { 0.5 - 0.5 * v / min } else { 0.5 + 0.5 * v / max };
+    if p.is_finite() { p.clamp(0.0, 1.0) } else { 0.0 }
+}
+
+/// The value at track position `p` (0…1), the inverse of [`centred_position`].
+pub fn centred_value_at(p: f64, min: f64, max: f64) -> f64 {
+    if p < 0.5 { min * (1.0 - 2.0 * p) } else { max * (2.0 * p - 1.0) }
 }
 
 /// How the Kelvin temperature slider spreads its range along the track (a display preference; the stored
@@ -747,8 +764,8 @@ mod tests {
             assert!((exposure.position(v) - p).abs() < 1e-12 && (exposure.value_at(p) - v).abs() < 1e-12, "{v}");
         }
         // the relative temperature of rendered files (its own spec, centred on 0) isn't a Kelvin scale
-        let relative = ControlSpec { id: "wb.tempRel", min: -100.0, max: 100.0, default: 0.0, step: 1.0, ..*temp };
-        assert_eq!((relative.position(-50.0), relative.value_at(0.75)), (0.25, 50.0));
+        let relative = ControlSpec { id: "wb.tempRel", min: -45.0, max: 100.0, default: 0.0, step: 1.0, ..*temp };
+        assert_eq!((relative.position(-22.5), relative.value_at(0.75)), (0.25, 50.0));
         // a Kelvin range that doesn't contain the centre falls back to linear rather than dividing by zero
         let narrow = ControlSpec { min: 7000.0, max: 9000.0, ..*temp };
         assert_eq!((narrow.position(8000.0), narrow.value_at(0.5)), (0.5, 8000.0));

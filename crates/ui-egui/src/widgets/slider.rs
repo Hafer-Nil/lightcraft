@@ -14,6 +14,7 @@ use craft::ui::runtime::env::{WheelScope, with_env};
 use craft::ui::runtime::keys::{ScalarKeyPolicy, ScalarKeyTrigger};
 use craft::ui::value_drag::{DragModifier, DragModifiers, SliderScale, TrackFace};
 use egui::{Rect, Ui};
+use lightcraft_develop::controls::{centred_position, centred_value_at};
 use lightcraft_develop::{ControlSpec, KelvinScale, Track};
 
 /// What a slider did this pass, as one summary of the framework's edit stream.
@@ -330,7 +331,11 @@ fn show_row(props: &mut RowProps<'_>, ui: &mut Ui) {
                         // Shift drags a tenth as far, as Lightroom's sliders do
                         .pointer_modifiers(DragModifiers::new(Some(DragModifier::Shift), None))
                         .number_codec(codec)
-                        .scale(if spec.id == "wb.temp" { kelvin_scale(kelvin) } else { SliderScale::Linear })
+                        .scale(match spec.id {
+                            "wb.temp" => kelvin_scale(kelvin),
+                            "wb.tempRel" => SliderScale::custom(centred_position, centred_value_at),
+                            _ => SliderScale::Linear,
+                        })
                         .fill(false)
                         .tooltip(crate::i18n::tr(VALUE_HINT).to_owned())
                         .enabled(enabled)
