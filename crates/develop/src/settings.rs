@@ -797,7 +797,7 @@ impl WbScale {
 /// White balance. For raw files with colour matrices `temp` is the scene illuminant in Kelvin (`scale` says the
 /// values were written on that scale); for rendered files (JPEG etc.) and raws without matrices the image is
 /// assumed D65-balanced and `temp`/`tint` are the same model with an "as shot" of 6500 K / 0 (the UI shows a
-/// relative −100..100 scale for those, like Lightroom).
+/// relative −45..+100 scale for those, 100 K a step, with 0 in the middle).
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct WhiteBalance {

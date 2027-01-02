@@ -193,7 +193,7 @@ White balance (`develop.set` with `wb.temp` / `wb.tint`, `develop.wb`, `develop.
 raws with colour matrices — in the file (DNG) or measured for the camera model (`lightcraft_raw::spectral`; issue
 #730) — and on raws whose white-balance presets give the scale (`lightcraft_raw::kelvin_presets`), where As Shot
 reads the file's as-shot white; rendered files and raws without matrices use a relative scale
-whose 6500 K / 0 is the as-shot look (the Edit panel shows it as −100..+100). The stored `wb` of such a Kelvin raw
+whose 6500 K / 0 is the as-shot look (the Edit panel shows it as −45..+100, 100 K a step). The stored `wb` of such a Kelvin raw
 says `"scale": "kelvin"`; a partial settings JSON given to `develop.merge`, to a preset's `wb`, or to
 `lightcraft-cli render --settings` and which sets `temp` / `tint` **without** `scale` keeps the relative meaning it
 always had (6500 = as shot) on every raw, so agents that mean Kelvin on a Kelvin raw pass `"scale": "kelvin"` or use

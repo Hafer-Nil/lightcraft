@@ -358,7 +358,7 @@ pub fn read_lmp(path: &str, bytes: &[u8], group: Option<String>) -> Result<Impor
     for (k, (v, (lo, hi))) in &acc.sums {
         let mut v = v.clamp(*lo, *hi);
         if k == "IncrementalTemperature" {
-            // Luminar's relative Temperature keeps our mired-shift scale (0.8 mired per step around
+            // Luminar's relative Temperature is read as a mired shift (0.8 mired per step around
             // 6500 K); `crs:IncrementalTemperature` counts 100 K per step, so carry the Kelvin over.
             v = (crate::crs::mired_to_kelvin(v) - 6500.0) / 100.0;
         }

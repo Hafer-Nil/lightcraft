@@ -1023,8 +1023,8 @@ fn legacy_relative_white_balance_renders_as_before_on_a_kelvin_raw() {
     use lightcraft_develop::{WbMode, WbScale};
     let old_info = SourceInfo { raw: true, relative_wb: true, as_shot_temp: 6500.0, as_shot_tint: 0.0, ..Default::default() };
     let src = Rgb32f::filled(16, 16, [0.3, 0.18, 0.09]);
-    // (as-shot whites the ILCE-7M3 table of issue #730 reads, and the relative slider's whole reach: −100..+100 is
-    // 2000..13550 K around 6500 K; a white bluer than 50000 K after the composition has no Kelvin and clamps, so
+    // (as-shot whites the ILCE-7M3 table of issue #730 reads, and relative temperatures from 2000 K, the floor, to
+    // 13550 K, the old mired slider's top; a white bluer than 50000 K after the composition has no Kelvin and clamps, so
     // the blue end is paired with as-shot whites up to 7000 K only)
     for (as_t, as_tint) in [(4986.0, -2.4), (2707.0, -4.0), (9338.0, 8.9), (6500.0, 0.0), (3157.0, 40.0), (7000.0, -20.0)] {
         let new_info =

@@ -132,7 +132,7 @@ fn the_relative_temp_slider_agrees_with_the_import() {
         assert_eq!(h.request("ui.clickWidget", json!({"id": "slider:wb.tempRel", "fx": at}), T)["ok"], true);
         h.settle(SETTLE);
         let k = develop(&h).wb.temp;
-        assert!((k - rel_to_kelvin(rel)).abs() <= 100.0, "click at {at}: {k} K, expected {}", rel_to_kelvin(rel));
+        assert!((k - rel_to_kelvin(rel)).abs() < 50.0, "click at {at}: {k} K, expected {}", rel_to_kelvin(rel));
     }
 }
 
