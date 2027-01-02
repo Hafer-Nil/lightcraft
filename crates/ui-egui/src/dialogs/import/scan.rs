@@ -361,6 +361,21 @@ fn held_resolve(given: &str) {
     }
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Tests: run once between the resolved-folder check and the scan-end read in [`poll_scan`].
+    pub(crate) static BETWEEN_RESOLVE_AND_END: std::cell::RefCell<Option<Box<dyn FnOnce()>>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Shows the folder the browse worker resolved in the Local view, if it has arrived.
+fn apply_browse_root(app: &mut LightcraftApp, root: Option<String>) {
+    let Some(root) = root else { return };
+    if let Some(b) = app.session.browse.as_mut().filter(|b| b.path != root) {
+        b.path = root;
+        app.session.keep_active_in_view();
+    }
+}
+
 /// Collect a finished scan and open the review (called every frame).
 pub fn poll_scan(app: &mut LightcraftApp, ctx: &egui::Context) {
     show_pending_review(app, ctx);
@@ -368,12 +383,14 @@ pub fn poll_scan(app: &mut LightcraftApp, ctx: &egui::Context) {
     let Some(task) = app.scan.as_ref() else { return };
     ctx.request_repaint_after(std::time::Duration::from_millis(100));
     // the worker resolved the browsed folder: the view takes its spelling (before its listing, sent after it)
-    if let Some(root) = task.resolved.as_ref().and_then(|r| r.try_recv().ok())
-        && let Some(b) = app.session.browse.as_mut().filter(|b| b.path != root)
-    {
-        b.path = root;
-        app.session.keep_active_in_view();
-    }
+    let resolved = task.resolved.as_ref().and_then(|r| r.try_recv().ok());
+    apply_browse_root(app, resolved);
+    #[cfg(test)]
+    BETWEEN_RESOLVE_AND_END.with(|slot| {
+        if let Some(run) = slot.borrow_mut().take() {
+            run();
+        }
+    });
     let Some(task) = app.scan.as_ref() else { return };
     let end = match task.rx.try_recv() {
         Ok(o) => o,
@@ -400,6 +417,10 @@ pub fn poll_scan(app: &mut LightcraftApp, ctx: &egui::Context) {
         }
     };
     let Some(task) = app.scan.take() else { return };
+    // The worker sends the resolved folder before its listing. If both arrived since the check above, the
+    // resolved folder is still waiting on its channel: take it before the finished scan drops it (#7790).
+    let resolved = task.resolved.as_ref().and_then(|r| r.try_recv().ok());
+    apply_browse_root(app, resolved);
     let cancelled = task.progress.cancel.load(Ordering::Relaxed);
     let out = match end {
         ScanEnd::Done(out) => out,
@@ -534,6 +555,28 @@ pub(crate) fn scan_by_hand(app: &mut LightcraftApp, browse: bool) -> std::sync::
         resolved: None,
     });
     tx
+}
+
+/// Tests: a browse scan whose worker is the test and whose resolved folder arrives on its own channel.
+#[cfg(test)]
+pub(crate) fn scan_by_hand_resolved(app: &mut LightcraftApp, browse: bool) -> (std::sync::mpsc::Sender<ScanEnd>, std::sync::mpsc::Sender<String>) {
+    let progress = std::sync::Arc::new(ScanProgress::default());
+    let (tx, rx) = std::sync::mpsc::channel::<ScanEnd>();
+    let (resolved_tx, resolved) = std::sync::mpsc::channel::<String>();
+    let guard = scan_guard(app, &progress, false);
+    app.scan = Some(ScanTask {
+        progress,
+        rx,
+        copy: false,
+        move_files: false,
+        album: None,
+        unsupported: 0,
+        browse,
+        sources: Vec::new(),
+        guard,
+        resolved: Some(resolved),
+    });
+    (tx, resolved_tx)
 }
 
 /// Whether an import runs or is about to, also one that a quit put aside and that comes back if the quit is cancelled.

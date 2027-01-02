@@ -48,7 +48,7 @@ pub(crate) use scan::StoppingScans;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use scan::cards_seen;
 #[cfg(test)]
-pub(crate) use scan::{HELD_RESOLVES, ScanEnd, scan_by_hand, stall_scan, stall_scan_of};
+pub(crate) use scan::{BETWEEN_RESOLVE_AND_END, HELD_RESOLVES, ScanEnd, scan_by_hand, scan_by_hand_resolved, stall_scan, stall_scan_of};
 pub use scan::{ScanTask, browse, open, open_staged, poll_scan, running};
 pub(crate) use scan::{busy_importing, busy_photo_server, busy_synchronizing, importing};
 #[cfg(test)]

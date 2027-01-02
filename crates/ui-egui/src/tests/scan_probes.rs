@@ -211,3 +211,34 @@ fn a_browse_through_dot_dot_reads_again_while_its_spelling_is_being_read() {
     assert!(h.step_until(T, |h| h.app.scan.is_none()), "the browse ended");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// The worker can send the resolved folder after `poll_scan` has checked its channel for that frame, just before
+/// the listing arrives. Taking the listing must not drop the resolved folder with the finished scan (#7790).
+#[test]
+fn a_browse_takes_the_folder_resolved_with_its_listing() {
+    let mut h = demo();
+    let spelled = "/photos/sub".to_string();
+    let resolved = "/real/sub".to_string();
+    h.app.session.browse = Some(lightcraft_engine::Browse { path: spelled.clone(), subfolders: false });
+    h.app.session.source = lightcraft_engine::LibrarySource::Folder;
+    let (tx, resolved_tx) = crate::import::scan_by_hand_resolved(&mut h.app, true);
+    let root = resolved.clone();
+    crate::import::BETWEEN_RESOLVE_AND_END.with(|slot| {
+        *slot.borrow_mut() = Some(Box::new(move || {
+            resolved_tx.send(root).unwrap();
+            tx.send(ScanEnd::Done(lightcraft_engine::import::ScanOutput {
+                candidates: Vec::new(),
+                probes: Default::default(),
+                truncated: false,
+                unreadable: 0,
+                inaccessible: 0,
+                unsupported: 0,
+                listed: Default::default(),
+            }))
+            .unwrap();
+        }));
+    });
+    h.step();
+    assert!(h.app.scan.is_none(), "the scan ended");
+    assert_eq!(h.app.session.browse.as_ref().map(|b| b.path.clone()), Some(resolved), "the view takes the resolved folder");
+}
